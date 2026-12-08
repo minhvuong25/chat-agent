@@ -1,0 +1,58 @@
+name: CI/CD
+on:
+  push: { branches: [master] }
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      # each test file sets env on import, so run them in separate processes
+      - run: for f in tests/test_*.py; do uv run --with pytest python -m pytest "$f" -q || exit 1; done
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: pnpm, cache-dependency-path: frontend/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm build
+        env: { BACKEND_INTERNAL_URL: "http://backend:8010" }
+
+  # only on master, only after tests pass: build images and push to GitHub Container Registry
+  publish:
+    needs: [backend, frontend]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: n
+        run: echo "repo=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: ghcr.io/${{ steps.n.outputs.repo }}-backend:latest,ghcr.io/${{ steps.n.outputs.repo }}-backend:${{ github.sha }}
+      # frontend bakes public URLs at build time -> set repo variables PUBLIC_API_URL / SHOP_NAME
+      - uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.PUBLIC_API_URL }}
+            NEXT_PUBLIC_SHOP_NAME=${{ vars.SHOP_NAME }}
+            BACKEND_INTERNAL_URL=http://backend:8010
+          tags: ghcr.io/${{ steps.n.outputs.repo }}-frontend:latest,ghcr.io/${{ steps.n.outputs.repo }}-frontend:${{ github.sha }}
