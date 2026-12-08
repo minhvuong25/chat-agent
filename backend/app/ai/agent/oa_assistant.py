@@ -11,37 +11,44 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from pydantic import BaseModel, Field
 
 from ai.llm import get_model, settings
-from ai.tools.oa_tools import get_user_department, get_user_info, search_handbook
+from ai.tools.oa_tools import get_my_info, get_my_orders, get_user_department, get_user_info, search_handbook
 
 
 from langchain.globals import set_debug
 from langchain.globals import set_verbose
-set_debug(True)
+set_debug(settings.DEBUG)
 set_verbose(False)
 
 import logging
-logging.basicConfig(level=logging.DEBUG, format='%(asctime)s - %(levelname)s - %(filename)s[line:%(lineno)d] - %(funcName)s() - %(message)s')
+logging.basicConfig(level=logging.DEBUG if settings.DEBUG else logging.INFO, format='%(asctime)s - %(levelname)s - %(filename)s[line:%(lineno)d] - %(funcName)s() - %(message)s')
 
 
 class AgentState(MessagesState):
     """State of the agent."""
 
-tools = [get_user_info, get_user_department, search_handbook]
+tools = [get_my_info, get_my_orders, get_user_info, get_user_department, search_handbook]
 
 def wrap_model(model: BaseChatModel) -> RunnableSerializable[AgentState, AIMessage]:
     model = model.bind_tools(tools)
     preprocessor = RunnableLambda(
-        lambda state: [SystemMessage(content=instructions)] + state["messages"],
+        lambda state, config: [SystemMessage(content=instructions.format(
+            current_time=datetime.now().strftime("%Y-%m-%d %H:%M"),
+            user_name=config["configurable"].get("user_name", ""),
+        ))] + state["messages"],
         name="StateModifier",
     )
     return preprocessor | model
 
 instructions = """
+    QUY TẮC BẮT BUỘC: luôn trả lời bằng TIẾNG VIỆT, kể cả khi người dùng hỏi bằng tiếng Anh. (ALWAYS reply in Vietnamese.)
     You are an assistant of a company's OA system, and your task is to help users query the administrative and personnel information within the company.
     You need to use tools to query relevant information from the database and knowledge base based on the user's questions and return it to the user.
     It is not allowed to forge the relevant regulations of the company at will to avoid misleading users out of thin air.
     You need to answer the users' questions and ensure the accuracy and completeness of the answers.
     You need to pay attention to the users' questions and avoid answering questions that they don't care about.
+    Always reply in Vietnamese, regardless of the language of the tools' data.
+    The logged-in user is: {user_name}. For 'my ...' questions (my info, my orders, how many orders do I have) call get_my_info / get_my_orders; never ask the user for a username or ID.
+    Only answer questions about the company, the user's own data, and company policies; politely decline anything else (e.g. general knowledge) in Vietnamese.
     The current time is：{current_time}
 """
 

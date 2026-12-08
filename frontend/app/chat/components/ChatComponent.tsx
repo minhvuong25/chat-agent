@@ -6,6 +6,10 @@ import { Message, ChatComponentProps } from '../types/chat.types';
 import { useStreamChat } from '../hooks/useStreamChat';
 import MessageBubble from '../components/MessageBubble';
 import useChatActions from '../hooks/useChatActions';
+import { CarOutlined, CustomerServiceOutlined, FileSearchOutlined, ReadOutlined, SafetyCertificateOutlined, SearchOutlined } from '@ant-design/icons';
+import { getUser } from '../../auth';
+import { getPage, onPage } from '../../pageContext';
+import { SHOP_NAME } from '../../theme';
 
 const ChatComponent: React.FC<ChatComponentProps> = ({
   threadId,
@@ -22,8 +26,6 @@ const ChatComponent: React.FC<ChatComponentProps> = ({
     }
   });
   
-  console.log("chat agentId", agentId)
-  console.log("chat threadId", currentThreadId)
   
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -61,7 +63,9 @@ const ChatComponent: React.FC<ChatComponentProps> = ({
 
   const { handleStream } = useStreamChat({ currentThreadId, agentId, setMessages, isStreaming, setIsStreaming });
 
-  const handleSend = async () => {
+  const handleSend = async (text?: string) => {
+    const msg = (text ?? input).trim();
+    if (!msg || isStreaming) return;
     setInput("");
 
     setIsStreaming(true);
@@ -69,32 +73,65 @@ const ChatComponent: React.FC<ChatComponentProps> = ({
       setCurrentThreadId(uuidv4());
       window.dispatchEvent(
         new CustomEvent("add-session", {
-          detail: { threadId: currentThreadId, msg: input },
+          detail: { threadId: currentThreadId, msg },
         })
       );
     }
-    await handleStream(input);
+    await handleStream(msg);
   };
 
+  const [pageTitle, setPageTitle] = useState("");
+  useEffect(() => { setPageTitle(getPage().title); return onPage(() => setPageTitle(getPage().title)); }, []);
+
+  const quick = [
+    ...(pageTitle ? [{ icon: <ReadOutlined />, title: "Tóm tắt trang này", hint: "Ý chính của trang bạn đang xem", text: "Tóm tắt giúp tôi trang tôi đang xem." }] : []),
+    { icon: <SearchOutlined />, title: "Tìm sản phẩm", hint: "Xem shop đang bán gì", text: "Shop đang bán những sản phẩm nào?" },
+    { icon: <FileSearchOutlined />, title: "Tra đơn hàng", hint: "Đơn của bạn đang ở đâu", text: "Đơn hàng của tôi đang ở đâu?" },
+    { icon: <SafetyCertificateOutlined />, title: "Đổi trả và bảo hành", hint: "Điều kiện và thời hạn", text: "Chính sách đổi trả và bảo hành như thế nào?" },
+    { icon: <CarOutlined />, title: "Giao hàng", hint: "Phí ship và thời gian nhận", text: "Phí ship và thời gian giao hàng thế nào?" },
+  ];
+  const firstName = (getUser()?.name || "").split(" ").slice(-1)[0];
+
   return (
-    <div className="h-full">
-      <div className="chat-messages overflow-y-auto p-4 h-[calc(100vh-280px)]">
-        {messages.length === 0 && (
-          <div className="flex flex-col justify-center items-center min-h-full text-gray-600 space-y-2">
-            <div className="text-2xl font-medium">Welcome to use the AI ChatKit</div>
-            <div className="text-base">
-            You can start typing your questions now and I'll be here to help you!            </div>
-          </div>
-        )}
-        {messages.map((msg) => (
-          <MessageBubble key={msg.id} message={msg} isStreaming={isStreaming} />
-        ))}
-        <div ref={messagesEndRef} />
+    <div className="flex flex-col" style={{ height: "calc(100vh - 60px - var(--bar, 0px))" }}>
+      <div className="chat-messages flex-1 overflow-y-auto px-4 pt-6 pb-2">
+        <div className="max-w-[760px] mx-auto">
+          {messages.length === 0 && (
+            <div className="pt-6 md:pt-14">
+              <div className="inline-flex items-center gap-2 text-[12.5px] font-medium px-3 py-1 rounded-full"
+                   style={{ background: "var(--lagoon-soft)", color: "var(--lagoon)" }}>
+                <CustomerServiceOutlined /> Trợ lý AI của {SHOP_NAME}
+              </div>
+              <h1 className="mt-4 text-[28px] md:text-[34px] font-bold leading-tight tracking-tight" style={{ letterSpacing: "-0.02em" }}>
+                {firstName ? `Chào ${firstName},` : "Xin chào,"}<br />
+                <span style={{ color: "var(--slate)", fontWeight: 600 }}>bạn cần tìm gì hôm nay?</span>
+              </h1>
+              <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {quick.map((q) => (
+                  <button key={q.title} type="button" onClick={() => handleSend(q.text)} disabled={isStreaming}
+                          className="text-left bg-white border rounded-2xl px-4 py-3.5 flex items-center gap-3 transition-colors hover:border-[color:var(--lagoon)] focus-visible:outline focus-visible:outline-2"
+                          style={{ borderColor: "var(--line)" }}>
+                    <span className="w-9 h-9 rounded-xl flex items-center justify-center text-[17px] shrink-0"
+                          style={{ background: "var(--lagoon-soft)", color: "var(--lagoon)" }}>{q.icon}</span>
+                    <span>
+                      <span className="block text-[14.5px] font-semibold">{q.title}</span>
+                      <span className="block text-[12.5px]" style={{ color: "var(--slate)" }}>{q.hint}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {messages.map((msg) => (
+            <MessageBubble key={msg.id} message={msg} isStreaming={isStreaming} />
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
       <MessageInput
         input={input}
         setInput={setInput}
-        handleSend={handleSend}
+        handleSend={() => handleSend()}
         isStreaming={isStreaming}
       />
     </div>

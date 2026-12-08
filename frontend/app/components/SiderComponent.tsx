@@ -29,21 +29,29 @@ const SiderComponent: React.FC<SiderComponentProps> = ({
 
   return (
     <Sider
+      theme="light"
+      trigger={null}
       collapsible
       collapsed={collapsed}
       onCollapse={onCollapse}
-      width={200}
+      breakpoint="lg"
+      onBreakpoint={(broken) => onCollapse(broken)}
+      collapsedWidth={0}
+      width={248}
+      style={{ borderRight: "1px solid var(--line)" }}
     >
+      <div className="pt-4">
+        <NewChatButton collapsed={false} onClick={handlerNewChat} />
+      </div>
       {!collapsed && (
-        <div className="logo flex items-center justify-center h-16 text-white text-lg">
-          AI-CHATKIT
+        <div className="px-4 pt-2 pb-1 text-[11.5px] uppercase tracking-wide" style={{ color: "var(--slate)" }}>
+          Lịch sử
         </div>
       )}
-      <NewChatButton collapsed={collapsed} onClick={handlerNewChat} />
       {!collapsed && (
         <Menu
-          theme="dark"
-          className="max-h-[calc(100vh-180px)] overflow-y-auto"
+          theme="light"
+          className="max-h-[calc(100vh-160px)] overflow-y-auto !border-0"
           defaultSelectedKeys={[currentThreadId]}
           selectedKeys={[currentThreadId]}
           mode="inline"

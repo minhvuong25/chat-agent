@@ -1,0 +1,12 @@
+sku,name,category,price,stock,description,url,image
+AT001,Áo thun basic cotton,Thời trang,159000,120,"Áo thun cotton 100%, form regular, co giãn nhẹ. Size S-XL, màu trắng/đen/xám.",https://shop.example.com/ao-thun-basic,
+AT002,Áo sơ mi oxford tay dài,Thời trang,329000,45,"Sơ mi oxford dày dặn, ít nhăn, phù hợp đi làm. Size M-XXL.",https://shop.example.com/ao-so-mi-oxford,
+QJ001,Quần jean slim fit,Thời trang,499000,60,"Jean co giãn, form slim fit, màu xanh đậm. Size 28-34.",https://shop.example.com/quan-jean-slim,
+GS001,Giày sneaker trắng,Giày dép,690000,30,"Sneaker da tổng hợp, đế cao su êm, size 36-44.",https://shop.example.com/giay-sneaker-trang,
+GS002,Dép quai ngang êm chân,Giày dép,189000,0,"Dép đúc EVA nhẹ, chống trượt. Hiện tạm hết hàng.",https://shop.example.com/dep-quai-ngang,
+BL001,Balo laptop chống nước 15.6 inch,Phụ kiện,459000,40,"Balo chống nước, ngăn laptop đệm êm, cổng sạc USB. Bảo hành 6 tháng.",https://shop.example.com/balo-laptop,
+TX001,Túi tote vải canvas,Phụ kiện,129000,80,"Túi tote canvas dày, có khóa kéo, đựng vừa A4.",https://shop.example.com/tui-tote,
+BG001,Bình giữ nhiệt inox 500ml,Gia dụng,219000,70,"Inox 304, giữ nóng 12 giờ và giữ lạnh 24 giờ, nắp chống rò. Bảo hành 12 tháng.",https://shop.example.com/binh-giu-nhiet,
+DN001,Đèn ngủ LED cảm ứng,Gia dụng,179000,55,"Đèn LED 3 mức sáng, sạc USB-C, pin dùng khoảng 8 giờ.",https://shop.example.com/den-ngu-led,
+OL001,Ốp lưng iPhone trong suốt,Phụ kiện điện thoại,99000,150,"Ốp silicon trong suốt chống ố vàng, hỗ trợ sạc không dây. Hỏi shop về đời máy.",https://shop.example.com/op-lung-iphone,
+CS001,Cáp sạc nhanh USB-C 1m,Phụ kiện điện thoại,89000,200,"Cáp bọc dù, hỗ trợ sạc nhanh 60W. Bảo hành 6 tháng.",https://shop.example.com/cap-usb-c,

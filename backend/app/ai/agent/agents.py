@@ -4,9 +4,10 @@ from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 from ai.agent.oa_assistant import oa_assistant
 from ai.agent.multi_agent import supervisor_agent
+from ai.agent.shop_assistant import shop_assistant
 
 
-DEFAULT_AGENT = "oa-assistant"
+DEFAULT_AGENT = "shop-assistant"
 
 class AgentInfo(BaseModel):
     """Info about an available agent."""
@@ -27,6 +28,7 @@ class Agent:
 
 
 agents: dict[str, Agent] = {
+    "shop-assistant": Agent(description="Sales assistant for the online shop.", graph=shop_assistant),
     "oa-assistant": Agent(description="A oa intelligent assistant.", graph=oa_assistant),
     "multi-agent-supervisor": Agent(description="A supervisor for multi-agent assistant.", graph=supervisor_agent),
 }

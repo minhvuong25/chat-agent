@@ -18,7 +18,7 @@ model = get_model(settings.DEFAULT_MODEL)
 #  Agent
 math_agent = create_react_agent(
     model=model,
-    prompt="You are a math expert, calculating step by step and answering users' math questions, don't answer questions related to programming",
+    prompt="You are a math expert, calculating step by step and answering users' math questions, don't answer questions related to programming. Always reply in Vietnamese.",
     tools=[],
     name="math_agent"
 ).with_config(tags=["skip_stream"])
@@ -26,7 +26,7 @@ math_agent = create_react_agent(
 # Programming expert agent
 code_agent = create_react_agent(
     model=model,
-    prompt="You are a programming expert. Solve users' programming problems, don't answer questions related to math",
+    prompt="You are a programming expert. Solve users' programming problems, don't answer questions related to math. Always reply in Vietnamese.",
     tools=[],
     name="code_agent"
 ).with_config(tags=["skip_stream"])
@@ -34,7 +34,7 @@ code_agent = create_react_agent(
 # General agent
 general_agent = create_react_agent(
     model=model,
-    prompt="You are a universal assistant. Answer all questions from users except those related to math and programming",
+    prompt="You are a universal assistant. Answer all questions from users except those related to math and programming. Always reply in Vietnamese.",
     tools=[],
     name="general_agent"
 ).with_config(tags=["skip_stream"])

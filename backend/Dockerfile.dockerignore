@@ -1,0 +1,6 @@
+backend/.venv
+backend/.env
+__pycache__
+backend/tests
+backend/resource/database.db*
+backend/resource/chroma_db

@@ -21,6 +21,11 @@ class UserInput(BaseModel):
         default=DEFAULT_AGENT
     )
     
+    page_title: str | None = Field(description="Title of the web page the visitor is viewing", default=None, max_length=200)
+    page_url: str | None = Field(description="URL of the web page the visitor is viewing", default=None, max_length=500)
+
+    page_text: str | None = Field(description="Visible text of that page (first ~3000 chars)", default=None, max_length=4000)
+
     agent_config: dict[str, Any] = Field(
         description="Additional configuration to pass through to the agent",
         default={},

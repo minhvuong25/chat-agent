@@ -1,0 +1,25 @@
+# docker compose up --build   ->  web http://localhost:3000 , api http://localhost:8010
+# Secrets live in backend/.env (copy backend/.env.example). Set the build args below to your public URLs.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: ./backend/.env
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    ports: ["8010:8010"]
+    volumes: ["shopdata:/app/resource"]
+    restart: unless-stopped
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:8010}
+        NEXT_PUBLIC_SHOP_NAME: ${SHOP_NAME:-Shop Demo}
+        EMBED_ALLOWED_ORIGINS: ${EMBED_ALLOWED_ORIGINS:-}
+    ports: ["3000:3000"]
+    depends_on: [backend]
+    restart: unless-stopped
+volumes:
+  shopdata:

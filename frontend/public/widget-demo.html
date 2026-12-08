@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Demo - trang thử widget</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#17202B}
+  header{padding:16px 24px;border-bottom:1px solid #E3E7EC;font-weight:700}
+  main{max-width:720px;margin:32px auto;padding:0 24px;line-height:1.6}
+  .note{background:#F3F5F7;border-radius:12px;padding:12px 16px;font-size:14px}
+</style>
+</head>
+<body>
+<header>Shop Demo (website giả để thử khung chat)</header>
+<main>
+  <h1>Trang chủ của shop</h1>
+  <p>Đây là một trang web bất kỳ. Khung chat nằm ở góc phải phía dưới.</p>
+  <p class="note">Chỉ để demo: trang này tự đăng nhập bằng mã khách hàng (mặc định KH001) qua API demo.
+  Với website thật, máy chủ của shop cấp token sau khi khách đăng nhập và đặt vào <code>data-token</code>.</p>
+</main>
+<script>
+  var q = new URLSearchParams(location.search);
+  var api = q.get("api") || "http://localhost:8010";
+  fetch(api + "/auth/dev-login", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: q.get("code") || "KH001" }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var s = document.createElement("script");
+      s.src = q.get("widget") || "/widget.js";
+      s.dataset.token = d.token; s.dataset.name = d.user.name;
+      document.body.appendChild(s);
+    });
+</script>
+</body>
+</html>

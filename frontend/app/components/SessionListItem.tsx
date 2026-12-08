@@ -18,7 +18,7 @@ const SessionListItem: React.FC<SessionListItemProps> = ({ session, onDelete }) 
         overlay={
           <AntMenu>
             <AntMenu.Item key="delete" onClick={() => onDelete(session.threadId)}>
-              DELETE
+              Xóa cuộc trò chuyện
             </AntMenu.Item>
           </AntMenu>
         }
@@ -28,7 +28,7 @@ const SessionListItem: React.FC<SessionListItemProps> = ({ session, onDelete }) 
           icon={<EllipsisOutlined />}
           shape="circle"
           size="small"
-          style={{ flexShrink: 0, backgroundColor: "transparent", color: "#fff" }}
+          style={{ flexShrink: 0, backgroundColor: "transparent", border: 0 }}
         />
       </Dropdown>
     </div>

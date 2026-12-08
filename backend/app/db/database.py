@@ -33,9 +33,27 @@ async_session_maker = async_sessionmaker(
 #     with sessionmaker() as session:
 #         yield session
 
+def _add_missing_columns(sync_conn):
+    """create_all only creates missing TABLES; add new columns to old tables (a column with a scalar default).
+    ponytail: no indexes/constraints on added columns; use Alembic once the schema changes often."""
+    from sqlalchemy import inspect
+    insp = inspect(sync_conn)
+    for t in SQLModel.metadata.sorted_tables:
+        if not insp.has_table(t.name):
+            continue
+        have = {c["name"] for c in insp.get_columns(t.name)}
+        for c in t.columns:
+            if c.name in have:
+                continue
+            d = c.default.arg if c.default is not None and not callable(c.default.arg) else None
+            dflt = f" DEFAULT {d!r}" if isinstance(d, (str, int, float)) else ""
+            sync_conn.exec_driver_sql(f'ALTER TABLE {t.name} ADD COLUMN {c.name} {c.type.compile(sync_conn.dialect)}{dflt}')
+
+
 async def create_db_and_tables():
     async with async_engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
+        await conn.run_sync(_add_missing_columns)
 
 # create_db_and_tables();
 

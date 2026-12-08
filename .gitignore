@@ -4,3 +4,7 @@
 
 /frontend/.next
 /frontend/node_modules
+*.log
+__pycache__/
+*.out
+*.db.bak*
