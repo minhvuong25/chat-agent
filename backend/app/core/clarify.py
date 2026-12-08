@@ -85,7 +85,7 @@ async def scan_prices(shop: str) -> int:
         await s.commit()
     if new:
         lines = [f"- {c.product_name}: danh sách {c.catalog_value:,}đ, {c.source} ghi {c.other_value:,}đ" for c in new[:10]]
-        await notify_staff(f"[{shop}] {len(new)} giá sản phẩm lệch giữa các nguồn, cần xác nhận trong Admin > Cần xác nhận:\n" + "\n".join(lines))
+        await notify_staff(f"[{shop}] {len(new)} giá sản phẩm lệch giữa các nguồn, cần xác nhận trong Admin > Cần xác nhận:\n" + "\n".join(lines), shop)
     return len(new)
 
 
@@ -108,5 +108,5 @@ async def request_stock_check(shop: str, ref: str) -> bool:
                             create_time=now, edit_time=now))
         await s.commit()
     await notify_staff(f"[{shop}] Khách hỏi tồn kho {name}{f' ({sku})' if sku else ''} nhưng chưa có số liệu đã xác nhận. "
-                       "Vào Admin > Cần xác nhận để trả lời.")
+                       "Vào Admin > Cần xác nhận để trả lời.", shop)
     return True

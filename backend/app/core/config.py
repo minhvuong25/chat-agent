@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     ADMIN_PASSWORD: str | None = None
     CHAT_JWT_SECRET: str | None = None
     ALLOW_DEV_LOGIN: bool = False
+    SUPER_ADMIN_PASSWORD: str | None = None  # operator console (/admin/super): create shops, domains, quotas. Unset = disabled
     ALLOW_GUEST: bool = True  # anonymous visitors may chat (no order/profile data); False = login required
     GUEST_PER_IP_HOUR: int = 20  # new anonymous identities one IP may mint per hour (each gets its own chat limits)
 

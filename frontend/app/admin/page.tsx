@@ -39,6 +39,7 @@ export default function AdminLogin() {
         <Input.Password prefix={<LockOutlined />} value={password} placeholder="Mật khẩu"
           onChange={(e) => setPassword(e.target.value)} onPressEnter={submit} />
         <Button type="primary" block className="mt-4" loading={loading} onClick={submit}>Đăng nhập</Button>
+        <div className="text-center mt-4"><a href="/admin/super" className="text-[13px]" style={{ color: "var(--slate)" }}>Quản trị tổng (nhà cung cấp dịch vụ)</a></div>
       </Card>
     </div>
   );

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Avatar, Button, Collapse, Tag, message as antMessage } from 'antd';
-import { RobotOutlined, LikeOutlined, LikeFilled, DislikeOutlined, DislikeFilled } from '@ant-design/icons';
+import { FileTextOutlined, LinkOutlined, RobotOutlined, LikeOutlined, LikeFilled, DislikeOutlined, DislikeFilled } from '@ant-design/icons';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Message } from '../types/chat.types';
@@ -21,7 +21,7 @@ const cleanBr = (t: string) =>
     .join('\n');
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isStreaming }) => {
-  const { type, content, toolCall, runId, cards } = message;
+  const { type, content, toolCall, runId, cards, sources } = message;
   const [vote, setVote] = React.useState<1 | -1 | 0>(0);
   const [reason, setReason] = React.useState('');
   const isUser = type === 'user';
@@ -101,6 +101,25 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isStreaming }) =
               : <div className="flex flex-col gap-3 max-w-[420px]">{c.items.map((o: any) => <OrderCard key={o.code} order={o} />)}</div>}
           </div>
         ))}
+
+        {!isStreaming && content && sources && sources.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12.5px]" style={{ color: 'var(--slate)' }}>
+            <span>Nguồn:</span>
+            {sources.map((s, i) => {
+              const label = s.source.replace(/^web: /, '').replace(/\.(md|txt)$/, '');
+              const chip = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border max-w-[220px]';
+              const style = { borderColor: 'var(--line)', background: '#fff', color: 'var(--ink)' };
+              return s.url ? (
+                <a key={i} href={s.url} target="_blank" rel="noopener noreferrer" title={s.url}
+                   className={chip + ' hover:border-[color:var(--lagoon)]'} style={style}>
+                  <LinkOutlined /><span className="truncate">{label}</span>
+                </a>
+              ) : (
+                <span key={i} className={chip} style={style}><FileTextOutlined /><span className="truncate">{label}</span></span>
+              );
+            })}
+          </div>
+        )}
 
         {runId && !isStreaming && content && (
           <div className="mt-1 flex gap-1">

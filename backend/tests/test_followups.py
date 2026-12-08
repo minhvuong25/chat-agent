@@ -20,7 +20,7 @@ ADMIN_B = H(tok("sb", 0, role="admin"))
 @pytest.fixture
 def alerts(monkeypatch):
     sent = []
-    async def fake(text): sent.append(text)
+    async def fake(text, shop=None): sent.append(text)
     for mod in (leads, channels):
         monkeypatch.setattr(mod, "notify_staff", fake)
     import core.clarify as clarify

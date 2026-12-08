@@ -107,6 +107,15 @@ export const useStreamChat = ({
                     return { ...m, cards: groups };
                   }));
                 break;
+              case "sources":
+                setMessages((prev: Message[]) =>
+                  prev.map((m, i) => {
+                    if (i !== prev.length - 1) return m;
+                    const have = m.sources || [];
+                    const fresh = (data.items as { source: string; url?: string }[]).filter((x) => !have.some((h) => h.source === x.source && h.url === x.url));
+                    return { ...m, sources: [...have, ...fresh].slice(0, 3) };
+                  }));
+                break;
               case "end":
                 setIsStreaming(false);
                 reader.cancel();

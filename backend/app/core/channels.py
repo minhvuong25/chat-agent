@@ -79,7 +79,7 @@ async def refresh_zalo(shop: str) -> bool:
             await note_error(shop, "zalo", f"không làm mới được token Zalo: {e}")
             if time.monotonic() - _alerted.get(shop, -1e9) > 24 * 3600:  # at most one alert a day per shop
                 _alerted[shop] = time.monotonic()
-                await notify_staff(f"[{shop}] Zalo OA: không làm mới được token ({str(e)[:120]}). Bot Zalo sẽ ngừng trả lời; vào Admin > Tài liệu & sản phẩm > Kênh chat để nhập token mới.")
+                await notify_staff(f"[{shop}] Zalo OA: không làm mới được token ({str(e)[:120]}). Bot Zalo sẽ ngừng trả lời; vào Admin > Tài liệu & sản phẩm > Kênh chat để nhập token mới.", shop)
             return False
 
 

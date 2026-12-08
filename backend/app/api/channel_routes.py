@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage
 from ai.agent.agents import DEFAULT_AGENT, get_agent
 from api.chat_routes import _handle_input
 from api.schema.chatSchema import UserInput
-from core import channels
+from core import channels, tenancy
 from core.chat_log import miss_since_last_human, save_log, tools_since_last_human
 from core.config import settings
 from core.ratelimit import _check
@@ -32,6 +32,7 @@ def _uid(shop: str, channel: str, sender: str) -> int:
 
 async def _answer(shop: str, channel: str, sender: str, text: str) -> str:
     _check(f"chan:{shop}:{channel}:{sender}", settings.CHAT_RATE_PER_MIN, 60)
+    await tenancy.gate(shop)  # shop switched off / out of messages today
     info = await get_shop(shop)
     user = {"sub": _uid(shop, channel, sender), "name": "", "shop": shop, "shop_name": info.name if info else settings.SHOP_NAME}
     agent = get_agent(DEFAULT_AGENT)
@@ -55,8 +56,8 @@ async def _answer(shop: str, channel: str, sender: str, text: str) -> str:
 async def _handle(shop: str, channel: str, sender: str, text: str, send) -> None:
     try:
         reply = await _answer(shop, channel, sender, text)
-    except HTTPException:  # rate limited
-        reply = "Bạn nhắn nhanh quá, vui lòng đợi một chút nhé."
+    except HTTPException as e:  # rate limited, or the shop is switched off / out of messages
+        reply = str(e.detail)
     except Exception as e:
         log.error("%s/%s reply failed: %s", shop, channel, e)
         reply = "Xin lỗi, trợ lý đang bận. Bạn vui lòng thử lại sau ít phút."

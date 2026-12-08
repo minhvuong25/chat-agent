@@ -8,7 +8,7 @@ import base64, hashlib, hmac, json, time
 from fastapi import Depends, Header, HTTPException
 
 from core.config import settings
-from core.shops import DEFAULT, get_shop
+from core.shops import DEFAULT, SUPER, get_shop
 
 
 def _b64(b: bytes) -> str:
@@ -50,6 +50,13 @@ async def current_user(authorization: str = Header(default="")) -> dict:
 def thread_key(user: dict, thread_id: str) -> str:
     """Conversation id namespaced by shop and customer, so ids never collide across shops or customers."""
     return f"{user['shop']}:{user['sub']}:{thread_id}"
+
+
+async def super_user(user: dict = Depends(current_user)) -> dict:
+    """FastAPI dependency: only tokens minted by /super/login (signed with the operator key) pass."""
+    if user.get("role") != "super" or user.get("shop") != SUPER:
+        raise HTTPException(403, "Operator only")
+    return user
 
 
 async def admin_user(user: dict = Depends(current_user)) -> dict:

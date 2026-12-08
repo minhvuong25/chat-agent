@@ -8,10 +8,12 @@ from api.employee_routers import employee_router
 from api.auth_routes import auth_router
 from api.admin_routes import admin_router
 from api.channel_routes import channel_router
+from api.super_routes import super_router
+from api.public_routes import public_router
 from core.retention import retention_loop
 from core.scheduler import sync_loop
 from db.database import create_db_and_tables
-import db.models.lead, db.models.integrations, db.models.clarify, db.models.chat_log, db.models.handoff, db.models.shop, db.models.employee, db.models.department, db.models.order  # noqa: F401 register tables
+import db.models.lead, db.models.integrations, db.models.clarify, db.models.chat_log, db.models.handoff, db.models.shop, db.models.tenancy, db.models.employee, db.models.department, db.models.order  # noqa: F401 register tables
 from fastapi.middleware.cors import CORSMiddleware
 from core.config import settings
 
@@ -40,6 +42,8 @@ app.include_router(chat_router)
 app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(channel_router)
+app.include_router(super_router)
+app.include_router(public_router)
 if settings.DEBUG:  # legacy unauthenticated admin APIs
     app.include_router(department_router)
     app.include_router(employee_router)

@@ -26,7 +26,7 @@ class Guest(BaseModel):
 @auth_router.post("/guest", dependencies=[Depends(per_ip("guest", settings.GUEST_PER_IP_HOUR, 3600))])
 async def guest(body: Guest):
     """Anonymous visitor: a random id that matches no Customer, so profile/order tools return nothing."""
-    shop = await get_shop(body.shop)
+    shop = None if body.shop.startswith("_") else await get_shop(body.shop)  # "_super" is not a tenant
     if not settings.ALLOW_GUEST or not shop:
         raise HTTPException(403, "Guest chat is disabled")
     uid = secrets.randbelow(2**47)

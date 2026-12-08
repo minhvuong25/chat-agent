@@ -15,7 +15,7 @@ from db.database import async_session_maker
 from ai.rag import policy_search as kb
 from ai.rag.policy_search import add_faq
 from uuid import uuid4
-from core import channels, connectors, webcrawl
+from core import channels, connectors, notify, tenancy, webcrawl
 from core.catalog import import_products
 from core.netsafe import assert_public_url
 from db.models.integrations import ShopChannel, ShopConnector, WebSource
@@ -145,7 +145,8 @@ async def summary(adm: dict = Depends(admin_user)):
     return {"turns": turns or 0, "conversations": convs or 0, "ups": int(ups or 0), "downs": int(downs or 0),
             "avg_latency_ms": int(avg_ms or 0), "errors": int(errors or 0),
             "unanswered_open": unanswered_open, "handoffs_open": handoffs_open,
-            "clarifications_open": clarifications_open, "leads_open": leads_open}
+            "clarifications_open": clarifications_open, "leads_open": leads_open,
+            "shop": adm["shop"], "shop_name": adm["shop_name"]}
 
 
 @admin_router.get("/unanswered")
@@ -520,3 +521,68 @@ async def delete_lead(lead_id: str, adm: dict = Depends(admin_user)):
         await s.delete(r)
         await s.commit()
     return {"ok": True}
+
+
+# ---- chat appearance and behaviour (what the shop owner may change; websites and quota are the operator's) ----
+class BrandIn(BaseModel):
+    bot_name: str | None = None
+    color: str | None = None
+    greeting: str | None = None
+    persona: str | None = None
+    suggestions: str | None = None  # one starter question per line (max 4)
+    contacts: str | None = None  # one per line: Name | number or text | optional link (max 4)
+
+
+@admin_router.get("/config")
+async def get_config(adm: dict = Depends(admin_user)):
+    c = await tenancy.get_config(adm["shop"])
+    u = (await tenancy.usage()).get(adm["shop"], {})
+    return {"bot_name": c.bot_name, "color": c.color, "greeting": c.greeting, "persona": c.persona,
+            "suggestions": "\n".join(c.suggestions), "contacts": tenancy.contacts_text(c.contacts, plain=True),
+            "domains": c.domains, "daily_limit": c.daily_limit, "active": c.active,
+            "today_messages": u.get("today_messages", 0), "messages": u.get("messages", 0),
+            "shop": adm["shop"], "shop_name": adm["shop_name"]}
+
+
+@admin_router.put("/config")
+async def put_config(body: BrandIn, adm: dict = Depends(admin_user)):
+    try:
+        await tenancy.save_config(adm["shop"], **body.model_dump(exclude_none=True))  # "" clears a field
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return {"ok": True}
+
+
+# ---- where staff alerts go (hand-off requests, new phone numbers) ----
+class NotifyIn(BaseModel):
+    telegram_token: str | None = None  # None keeps the saved value, "" clears it
+    telegram_chat: str | None = None
+    webhook: str | None = None
+
+
+@admin_router.get("/notify")
+async def get_notify(adm: dict = Depends(admin_user)):
+    """Never returns a token or webhook URL: only whether one is set, the chat id and the webhook host."""
+    from urllib.parse import urlparse
+    from db.models.tenancy import ShopNotify
+    d = await notify.get_dest(adm["shop"])
+    async with async_session_maker() as s:
+        row = await s.get(ShopNotify, adm["shop"])
+    return {"telegram_set": bool(d.get("tg_token")), "telegram_chat": d.get("tg_chat", ""),
+            "webhook_set": bool(d.get("webhook")), "webhook_host": urlparse(d["webhook"]).hostname if d.get("webhook") else "",
+            "last_error": row.last_error if row else ""}
+
+
+@admin_router.put("/notify", dependencies=[Depends(per_ip("admin-notify", 20, 60))])
+async def put_notify(body: NotifyIn, adm: dict = Depends(admin_user)):
+    try:
+        await notify.save_dest(adm["shop"], body.telegram_token, body.telegram_chat, body.webhook)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return {"ok": True}
+
+
+@admin_router.post("/notify/test", dependencies=[Depends(per_ip("admin-notify", 20, 60))])
+async def test_notify(adm: dict = Depends(admin_user)):
+    err = await notify.send_test(adm["shop"])
+    return {"ok": not err, "error": err}

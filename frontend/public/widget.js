@@ -1,5 +1,6 @@
 /*! Shop chat widget. Add to any page:
  *   <script src="https://YOUR-CHAT-HOST/widget.js" data-token="SIGNED_TOKEN" data-name="Customer name"></script>
+ * data-shop="my-shop" picks the shop (tenant); omitted = the default shop. Name, colour and greeting come from that shop's settings.
  * data-token is optional: without it the visitor chats as an anonymous guest (no orders/profile).
  * The chat always knows the page title and URL the visitor is on (sent each time the chat opens).
  * Optional: data-color="#0E7C86"  data-label="Chat with us"
@@ -12,7 +13,8 @@
   if (!script) return;
   var origin = new URL(script.src).origin;
   var cfg = { token: script.dataset.token || "", name: script.dataset.name || "",
-              color: script.dataset.color || "#0E7C86", label: script.dataset.label || "Chat với trợ lý" };
+              color: script.dataset.color || "#0E7C86", label: script.dataset.label || "Chat với trợ lý",
+              shop: script.dataset.shop || "default" };
   var MSG = "M464 512a48 48 0 1096 0 48 48 0 10-96 0zm200 0a48 48 0 1096 0 48 48 0 10-96 0zm-400 0a48 48 0 1096 0 48 48 0 10-96 0zm661.2-173.6c-22.6-53.7-55-101.9-96.3-143.3a444.35 444.35 0 00-143.3-96.3C630.6 75.7 572.2 64 512 64h-2c-60.6.3-119.3 12.3-174.5 35.9a445.35 445.35 0 00-142 96.5c-40.9 41.3-73 89.3-95.2 142.8-23 55.4-34.6 114.3-34.3 174.9A449.4 449.4 0 00112 714v152a46 46 0 0046 46h152.1A449.4 449.4 0 00510 960h2.1c59.9 0 118-11.6 172.7-34.3a444.48 444.48 0 00142.8-95.2c41.3-40.9 73.8-88.7 96.5-142 23.6-55.2 35.6-113.9 35.9-174.5.3-60.9-11.5-120-34.8-175.6zm-151.1 438C704 845.8 611 884 512 884h-1.7c-60.3-.3-120.2-15.3-173.1-43.5l-8.4-4.5H188V695.2l-4.5-8.4C155.3 633.9 140.3 574 140 513.7c-.4-99.7 37.7-193.3 107.6-263.8 69.8-70.5 163.1-109.5 262.8-109.9h1.7c50 0 98.5 9.7 144.2 28.9 44.6 18.7 84.6 45.6 119 80 34.3 34.3 61.3 74.4 80 119 19.4 46.2 29.1 95.2 28.9 145.8-.6 99.6-39.7 192.9-110.1 262.7z", CLOSE = "M799.86 166.31c.02 0 .04.02.08.06l57.69 57.7c.04.03.05.05.06.08a.12.12 0 010 .06c0 .03-.02.05-.06.09L569.93 512l287.7 287.7c.04.04.05.06.06.09a.12.12 0 010 .07c0 .02-.02.04-.06.08l-57.7 57.69c-.03.04-.05.05-.07.06a.12.12 0 01-.07 0c-.03 0-.05-.02-.09-.06L512 569.93l-287.7 287.7c-.04.04-.06.05-.09.06a.12.12 0 01-.07 0c-.02 0-.04-.02-.08-.06l-57.69-57.7c-.04-.03-.05-.05-.06-.07a.12.12 0 010-.07c0-.03.02-.05.06-.09L454.07 512l-287.7-287.7c-.04-.04-.05-.06-.06-.09a.12.12 0 010-.07c0-.02.02-.04.06-.08l57.7-57.69c.03-.04.05-.05.07-.06a.12.12 0 01.07 0c.03 0 .05.02.09.06L512 454.07l287.7-287.7c.04-.04.06-.05.09-.06a.12.12 0 01.07 0z";
   function icon(d) {
     return '<svg viewBox="64 64 896 896" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + d + '"></path></svg>';
@@ -35,14 +37,22 @@
   btn.innerHTML = icon(MSG);
   var panel = document.createElement("div");
   panel.id = "shopchat-panel"; panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", cfg.label);
+  btn.style.display = "none";  // shown once we know the shop's colour (or that the shop is switched off)
   document.body.appendChild(panel); document.body.appendChild(btn);
+  function showLauncher() { btn.style.display = ""; }  // back to the stylesheet (its mobile rule hides the button while open)
+  fetch(origin + "/api/brand?shop=" + encodeURIComponent(cfg.shop)).then(function (r) { return r.json(); }).then(function (b) {
+    if (b.enabled === false) return;  // unknown shop or switched off: no launcher at all
+    if (b.color && !script.dataset.color) { cfg.color = b.color; btn.style.background = b.color; }
+    if (b.bot_name && !script.dataset.label) { cfg.label = "Chat với " + b.bot_name; btn.setAttribute("aria-label", cfg.label); panel.setAttribute("aria-label", cfg.label); }
+    showLauncher();
+  }).catch(showLauncher);  // network trouble: show the default launcher rather than nothing
 
   var frame = null;
   function src() {
     var h = [];
     if (cfg.token) h.push("t=" + encodeURIComponent(cfg.token));
     if (cfg.name) h.push("n=" + encodeURIComponent(cfg.name));
-    return origin + "/embed" + (h.length ? "#" + h.join("&") : "");
+    return origin + "/embed?shop=" + encodeURIComponent(cfg.shop) + (h.length ? "#" + h.join("&") : "");
   }
   function build() {
     frame = document.createElement("iframe");

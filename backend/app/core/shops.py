@@ -7,6 +7,7 @@ from db.database import async_session_maker
 from db.models.shop import Shop
 
 DEFAULT = "default"
+SUPER = "_super"  # not a real shop: KEY_RE forbids a leading underscore, so no tenant can be called this
 KEY_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,38}$")  # also used as a folder name: no dots or slashes
 
 
@@ -40,7 +41,11 @@ async def get_shop(key: str) -> ShopInfo | None:
     if hit and time.monotonic() - hit[0] < 60:
         return hit[1]
     info = None
-    if key == DEFAULT:
+    if key == SUPER:
+        # operator tokens get their own signing key, derived from the operator password: no shop's secret can forge one
+        if settings.SUPER_ADMIN_PASSWORD:
+            info = ShopInfo(SUPER, "Operator", hashlib.sha256(f"super|{settings.CHAT_JWT_SECRET}|{settings.SUPER_ADMIN_PASSWORD}".encode()).hexdigest(), "")
+    elif key == DEFAULT:
         if settings.CHAT_JWT_SECRET:
             info = ShopInfo(DEFAULT, settings.SHOP_NAME, settings.CHAT_JWT_SECRET,
                             hash_password(settings.ADMIN_PASSWORD) if settings.ADMIN_PASSWORD else "")

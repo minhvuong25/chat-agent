@@ -36,9 +36,9 @@ export async function devLogin(code: string): Promise<AuthUser> {
 }
 
 /** Anonymous visitor: the server mints a throwaway identity (no orders / profile). */
-export async function guestLogin(): Promise<boolean> {
+export async function guestLogin(shop = "default"): Promise<boolean> {
   try {
-    const res = await fetch(`${API}/auth/guest`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const res = await fetch(`${API}/auth/guest`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shop }) });
     if (!res.ok) return false;
     const data = await res.json();
     setSession(data.token, data.user);
@@ -47,7 +47,7 @@ export async function guestLogin(): Promise<boolean> {
 }
 
 /** Read the claims of a token (display only; the server always re-verifies the signature). */
-export function tokenClaims(token: string): { sub?: number; name?: string; exp?: number } | null {
+export function tokenClaims(token: string): { sub?: number; name?: string; exp?: number; shop?: string } | null {
   try {
     const b = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     return JSON.parse(decodeURIComponent(escape(atob(b))));

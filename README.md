@@ -134,3 +134,21 @@ This project comes with the following agents:
 
 
 
+
+
+## Many customers on one deployment (multi-tenant)
+
+One backend + one frontend serve every customer ("shop"). Data, knowledge, conversations and the admin login are separate per shop.
+
+1. Set `SUPER_ADMIN_PASSWORD` in `backend/.env` and open `/admin/super` (the operator console).
+2. **Create shop**: key, name, the websites allowed to embed the chat, and an optional messages-per-day quota. The password
+   and token secret are shown once. Websites and quota are changed only here (a shop admin cannot edit them).
+3. Give the customer the embed code (button "Mã nhúng"):
+   `<script src="https://CHAT-HOST/widget.js" data-shop="their-key"></script>` (no token needed: visitors chat as guests).
+4. The customer logs in at `/admin` with the shop key + password and sets the bot name, colour, greeting and extra
+   instructions under "Giao diện", adds knowledge (documents, website pages) and reads conversations and leads.
+
+Notes: the websites list is read from the backend per request (cached 60 s), so adding a customer needs no restart.
+`EMBED_ALLOWED_ORIGINS` is now only extra websites allowed for *every* shop (your own test pages). In Docker the frontend reaches the
+backend through `BACKEND_INTERNAL_URL` (set in docker-compose). Usage per shop (messages, tokens) is shown in the console.
+Limits today: SQLite, in-memory rate limits and chat memory, so run a single backend process.

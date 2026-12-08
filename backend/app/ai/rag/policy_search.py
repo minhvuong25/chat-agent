@@ -35,12 +35,12 @@ def shop_dir(shop: str) -> Path:
 
 
 @cache
-def _chunks(shop: str = "default") -> list[tuple[str, str, Counter]]:
+def _chunks(shop: str = "default") -> list[tuple[str, str, Counter, str]]:
     out = []
     for f in sorted(shop_dir(shop).glob("*")):
         if f.suffix not in (".md", ".txt") or not f.is_file():
             continue
-        heading = ""
+        heading, url = "", ""
         for block in re.split(r"\n\s*\n", f.read_text(encoding="utf-8-sig")):
             block = block.strip()
             if not block or block.startswith(">"):
@@ -48,29 +48,34 @@ def _chunks(shop: str = "default") -> list[tuple[str, str, Counter]]:
             for line in block.splitlines():
                 if line.startswith("#"):
                     heading = line.lstrip("# ").strip()
+                elif line.startswith("> http"):  # crawled pages carry their address right under the title
+                    url = line[2:].strip()
             text = f"{heading}\n{block}" if not block.startswith("#") else block
             # blocks that follow each other under the same heading belong together (a product page is title, price,
             # description in separate paragraphs): merge them so the price is retrieved with its product name
             if out and out[-1][0] == f.name and out[-1][3] == heading and not block.startswith("#") and len(out[-1][1]) + len(block) <= MAX_CHUNK:
-                out[-1] = (f.name, out[-1][1] + "\n" + block, None, heading)
+                out[-1] = (f.name, out[-1][1] + "\n" + block, None, heading, url)
             else:
-                out.append((f.name, text, None, heading))
-    return [(src, text, Counter(tokens(text))) for src, text, _, _ in out]
+                out.append((f.name, text, None, heading, url))
+    return [(src, text, Counter(tokens(text)), url) for src, text, _, _, url in out]
 
 
 def search(query: str, k: int = 3, shop: str = "default") -> list[dict]:
     chunks, q = _chunks(shop), set(tokens(query))
     if not chunks or not q:
         return []
-    df = Counter(t for _, _, c in chunks for t in c)
+    df = Counter(t for _, _, c, _ in chunks for t in c)
     n = len(chunks)
     scored = []
-    for src, text, c in chunks:
+    for src, text, c, url in chunks:
         s = sum((1 + math.log(c[t])) * math.log(1 + n / df[t]) for t in q if t in c)
         if s > 0:
             s *= DOCX_BOOST if src.endswith('.docx.md') else 1  # the owner's docx wins on the same topic
-            scored.append((s, src, text))
-    return [{"source": display_name(src), "text": text} for _, src, text in sorted(scored, reverse=True)[:k]]
+            scored.append((s, src, text, url))
+    # "url" is set for crawled web pages ("" otherwise): the chat shows it as a clickable source under the answer
+    top = sorted(scored, reverse=True)[:k]
+    # "relevance" = score / best score: the chat only cites sources close to the best match, not every weak hit
+    return [{"source": display_name(src), "url": url, "relevance": round(s / top[0][0], 2), "text": text} for s, src, text, url in top]
 
 
 def add_faq(question: str, answer: str, shop: str = "default") -> None:

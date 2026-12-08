@@ -1,6 +1,7 @@
 import logging
 from core.config import settings
 from fastapi import APIRouter, BackgroundTasks, Depends, status
+from core import tenancy
 from core.notify import notify_staff
 from core.auth import current_user, thread_key
 from core.ratelimit import per_user
@@ -46,9 +47,33 @@ def _cards_event(message) -> dict | None:
     return {"type": "cards", "kind": CARD_TOOLS[message.name], "items": items} if items else None
 
 
+def _sources_event(message) -> dict | None:
+    """Where a knowledge answer came from: shown under the reply so the customer can check it."""
+    if not isinstance(message, ToolMessage) or message.name != "search_policy":
+        return None
+    try:
+        hits = json.loads(message.content)
+    except Exception:
+        return None
+    seen, items = set(), []
+    for h in hits if isinstance(hits, list) else []:
+        if not isinstance(h, dict) or not h.get("source") or h.get("relevance", 1) < 0.6:
+            continue
+        url = h.get("url") if str(h.get("url", "")).startswith(("http://", "https://")) else ""
+        if (h["source"], url) not in seen:
+            seen.add((h["source"], url))
+            items.append({"source": h["source"], "url": url})
+    return {"type": "sources", "items": items[:3]} if items else None
+
+
+async def _shop_gate(user: dict = Depends(current_user)):
+    """Last dependency on purpose: a message refused by the rate limit above is not counted against the shop's quota."""
+    await tenancy.gate(user["shop"])
+
+
 chat_router = APIRouter(prefix="/chat", tags=["chat"],)
 
-@chat_router.post("/invoke", dependencies=[Depends(per_user("chat", settings.CHAT_RATE_PER_MIN, 60)), Depends(per_user("chat-day", settings.CHAT_DAILY_LIMIT, 86400))])
+@chat_router.post("/invoke", dependencies=[Depends(per_user("chat", settings.CHAT_RATE_PER_MIN, 60)), Depends(per_user("chat-day", settings.CHAT_DAILY_LIMIT, 86400)), Depends(_shop_gate)])
 async def invoke(user_input: UserInput, user: dict = Depends(current_user)) -> ChatMessage:
     """
     Use user input to invoke a proxy to get the final response.
@@ -92,7 +117,7 @@ async def invoke(user_input: UserInput, user: dict = Depends(current_user)) -> C
                        latency_ms=int((time.time() - t0) * 1000), error=err, miss=int(miss))
     
     
-@chat_router.post("/stream", response_class=StreamingResponse, dependencies=[Depends(per_user("chat", settings.CHAT_RATE_PER_MIN, 60)), Depends(per_user("chat-day", settings.CHAT_DAILY_LIMIT, 86400))])
+@chat_router.post("/stream", response_class=StreamingResponse, dependencies=[Depends(per_user("chat", settings.CHAT_RATE_PER_MIN, 60)), Depends(per_user("chat-day", settings.CHAT_DAILY_LIMIT, 86400)), Depends(_shop_gate)])
 async def stream(user_input: StreamInput, user: dict = Depends(current_user)) -> StreamingResponse:
     """
     流式传输代理的响应。
@@ -114,6 +139,7 @@ async def _handle_input(
     """
     run_id = uuid4()
     thread_id = user_input.thread_id or str(uuid4())
+    shop_cfg = await tenancy.get_config(user["shop"])
 
     # thread ids are namespaced per user so one user cannot read another's conversation
     configurable = {
@@ -123,6 +149,8 @@ async def _handle_input(
         "model": settings.DEFAULT_MODEL,
         "user_id": user["sub"],
         "user_name": user.get("name", ""),
+        "bot_name": shop_cfg.bot_name,
+        "persona": shop_cfg.persona,
         # what the visitor is looking at; one line each, http(s) only (it is untrusted text, the prompt treats it as data)
         "page_title": " ".join((user_input.page_title or "").split())[:200],
         "page_text": " ".join((user_input.page_text or "").split())[:3000],
@@ -190,6 +218,7 @@ async def message_generator(
     agent: CompiledStateGraph = get_agent(user_input.agent_id)
     kwargs, run_id = await _handle_input(user_input, agent, user)
     t0, answer, token_text, tools, err, miss = time.time(), "", [], set(), "", False
+    used = 0  # tokens the model reported for this turn (0 if the provider does not report usage)
 
     try:
         async for stream_event in agent.astream(
@@ -228,11 +257,15 @@ async def message_generator(
                 new_messages = [event]
 
             for message in new_messages:
+                used += int((getattr(message, "usage_metadata", None) or {}).get("total_tokens", 0))
                 if is_miss(message):
                     miss = True
                 cards = _cards_event(message)
                 if cards:
                     yield f"data: {json.dumps(cards)}\n\n"
+                sources = _sources_event(message)
+                if sources:
+                    yield f"data: {json.dumps(sources)}\n\n"
                 try:
                     chat_message = langchain_to_chat_message(message)
                     chat_message.run_id = str(run_id)
@@ -285,6 +318,7 @@ async def message_generator(
         shown_err = str(e) if settings.DEBUG else "Xin lỗi, trợ lý đang bận. Bạn vui lòng thử lại sau ít phút."
         yield f"data: {json.dumps({'type': 'error', 'content': shown_err})}\n\n"
     finally:
+        await tenancy.add_tokens(user["shop"], used)
         await save_log(run_id=str(run_id), shop_id=user["shop"], thread_key=kwargs["config"]["configurable"]["thread_id"],
                        customer_id=user["sub"], customer_name=user.get("name", ""), agent_id=user_input.agent_id or "",
                        model=settings.DEFAULT_MODEL or "", question=user_input.message,
@@ -331,5 +365,5 @@ async def request_handoff(body: HandoffIn, bg: BackgroundTasks, user: dict = Dep
         s.add(Handoff(id=str(uuid4()), shop_id=user["shop"], thread_key=key, customer_id=user["sub"], customer_name=user.get("name", ""),
                       note=body.note.strip(), status="open", create_time=now, edit_time=now))
         await s.commit()
-    bg.add_task(notify_staff, f"Khách {user.get('name') or user['sub']} cần nhân viên hỗ trợ ({user['shop_name']})\n{body.note.strip()}")
+    bg.add_task(notify_staff, f"Khách {user.get('name') or user['sub']} cần nhân viên hỗ trợ ({user['shop_name']})\n{body.note.strip()}", user["shop"])
     return {"ok": True, "already_open": False}

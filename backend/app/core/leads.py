@@ -38,5 +38,5 @@ async def capture(shop: str, customer_id: int, name: str, thread_key: str, quest
         s.add_all(new)
         await s.commit()
     for lead in new:
-        await notify_staff(f"[{shop}] Khách để lại SĐT {lead.phone}" + (f" ({lead.name})" if lead.name else "") + f": {lead.context[:120]}")
+        await notify_staff(f"[{shop}] Khách để lại SĐT {lead.phone}" + (f" ({lead.name})" if lead.name else "") + f": {lead.context[:120]}", shop)
     return len(new)
