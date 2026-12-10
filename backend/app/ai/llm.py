@@ -66,6 +66,7 @@ def get_model(model_name: AllModelEnum, /) -> ModelT:
             model=api_model_name or model_name,
             temperature=0.5,
             streaming=True,
+            max_retries=0,  # a 429 would otherwise sleep-and-retry for a minute while the customer stares at a spinner
             api_key=settings.OPENAI_API_KEY,
             base_url=settings.OPENAI_BASE_URL,
         )

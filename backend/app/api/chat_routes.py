@@ -347,7 +347,8 @@ async def message_generator(
         err = str(e)[:500]
         logger.error(f"Error in message generator: {e}")
         # never send provider error details (org ids, limits) to the browser unless debugging
-        shown_err = str(e) if settings.DEBUG else "Xin lỗi, trợ lý đang bận. Bạn vui lòng thử lại sau ít phút."
+        busy = "Xin lỗi, trợ lý đang quá tải. Bạn vui lòng thử lại sau khoảng 1 phút." if getattr(e, "status_code", 0) == 429 else "Xin lỗi, trợ lý đang bận. Bạn vui lòng thử lại sau ít phút."
+        shown_err = str(e) if settings.DEBUG else busy
         yield f"data: {json.dumps({'type': 'error', 'content': shown_err})}\n\n"
     finally:
         await tenancy.add_tokens(user["shop"], used)
