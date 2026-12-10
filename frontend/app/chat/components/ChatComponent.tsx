@@ -153,6 +153,15 @@ const ChatComponent: React.FC<ChatComponentProps> = ({
           {messages.map((msg) => (
             <MessageBubble key={msg.id} message={msg} isStreaming={isStreaming} />
           ))}
+          {!isStreaming && messages[messages.length - 1]?.suggest?.length ? (
+            <div className="flex flex-wrap gap-2 mt-1 mb-2" aria-label="Câu hỏi gợi ý">
+              {messages[messages.length - 1].suggest!.map((q) => (
+                <button key={q} type="button" onClick={() => handleSend(q)}
+                        className="text-[13px] px-3 py-1.5 rounded-full border bg-white hover:border-[color:var(--lagoon)]"
+                        style={{ borderColor: "var(--line)", color: "var(--lagoon)" }}>{q}</button>
+              ))}
+            </div>
+          ) : null}
           <div ref={messagesEndRef} />
         </div>
       </div>

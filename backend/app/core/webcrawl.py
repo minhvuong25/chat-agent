@@ -3,7 +3,7 @@
 A source is a page URL or a sitemap.xml. Each source becomes one knowledge file `web-<host>-<id8>.web.md`
 (source label "web: <host>"); product prices found in JSON-LD are written as 'name (sku) | 159000đ' lines so the
 price-conflict detector can compare them with the product list and documents.
-ponytail: plain HTTP fetch, no JavaScript rendering (a page built only by JS shows little text); no robots.txt check
+ponytail: plain HTTP fetch, no JavaScript rendering (a page built only by JS shows little text); a WordPress REST URL (…/wp-json/wp/v2/posts) is read as JSON; no robots.txt check
 because the owner points us at their own site.
 """
 import asyncio, json, re
@@ -124,12 +124,53 @@ async def sitemap_urls(client, url: str, depth: int = 0) -> list[str]:
     return locs
 
 
+def _render(url: str, got) -> str:
+    out = [f"> Nguồn web: {url}\n"]
+    for u, (title, text, prices) in got:
+        out.append(f"# {title or u}\n> {u}\n\n{text}\n")
+        if prices:
+            out.append("\n".join(prices) + "\n")
+    return "\n".join(out)
+
+
+async def wp_posts(client, url: str) -> list[tuple[str, tuple[str, str, list[str]]]]:
+    """WordPress REST list (…/wp-json/wp/v2/posts or /pages): covers posts missing from the sitemap."""
+    sep = "&" if "?" in url else "?"
+    items = (await fetch(client, f"{url}{sep}per_page={MAX_PAGES}&_fields=link,title,content")).json()
+    out = []
+    for it in items if isinstance(items, list) else []:
+        _, text, prices = html_to_text(it.get("content", {}).get("rendered", ""))
+        title = html_to_text(f"<title>{it.get('title', {}).get('rendered', '')}</title>")[0]
+        out.append((it.get("link", url), (title, text, prices)))
+    return out
+
+
 async def crawl(url: str, client: httpx.AsyncClient | None = None) -> tuple[str, int]:
     """Fetch the source and return (markdown for the knowledge file, pages read)."""
     own = client is None
     client = client or httpx.AsyncClient()
     try:
         host = urlparse(url).hostname
+        if "/wp-json/" in urlparse(url).path:
+            got = await wp_posts(client, url)
+            if not got:
+                raise ValueError("WordPress REST không trả bài viết nào")
+            return _render(url, got), len(got)
+        if urlparse(url).path in ("", "/"):  # bare homepage: auto-detect WordPress REST, then sitemap, then the page itself
+            base = f"{urlparse(url).scheme}://{urlparse(url).netloc}"
+            got = []
+            for ep in ("posts", "pages"):
+                try:
+                    got += await wp_posts(client, f"{base}/wp-json/wp/v2/{ep}")
+                except Exception:
+                    break
+            if got:
+                return _render(url, got[:MAX_PAGES]), len(got[:MAX_PAGES])
+            try:
+                await fetch(client, f"{base}/sitemap.xml")
+                url = f"{base}/sitemap.xml"
+            except Exception:
+                pass
         pages = [url]
         if urlparse(url).path.lower().endswith(".xml"):
             pages = [u for u in await sitemap_urls(client, url) if urlparse(u).hostname == host

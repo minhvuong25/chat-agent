@@ -47,6 +47,26 @@ def _cards_event(message) -> dict | None:
     return {"type": "cards", "kind": CARD_TOOLS[message.name], "items": items} if items else None
 
 
+FOLLOWUPS = {  # tool used -> next questions a customer usually asks
+    "search_products": ["Sản phẩm này còn hàng không?", "Phí ship và thời gian giao hàng?", "Gợi ý sản phẩm tương tự"],
+    "get_product": ["Sản phẩm này còn hàng không?", "Phí ship và thời gian giao hàng?", "Gợi ý sản phẩm tương tự"],
+    "search_policy": ["Chính sách đổi trả và bảo hành?", "Phí ship và thời gian giao hàng?", "Liên hệ tư vấn như thế nào?"],
+    "get_my_orders": ["Tôi muốn đổi trả đơn này", "Liên hệ nhân viên hỗ trợ"],
+    "track_order": ["Tôi muốn đổi trả đơn này", "Liên hệ nhân viên hỗ trợ"],
+}
+
+
+def _followups(tools, asked: str, miss: bool) -> list[str]:
+    """Free follow-up chips from the tools the answer used (no extra LLM call).
+    ponytail: rule table; per-answer LLM-written suggestions if these feel too generic."""
+    if miss:
+        return ["Liên hệ nhân viên hỗ trợ"]
+    out = []
+    for t in sorted(tools):
+        out += [q for q in FOLLOWUPS.get(t, []) if q not in out and q != asked]
+    return out[:3]
+
+
 def _sources_event(message) -> dict | None:
     """Where a knowledge answer came from: shown under the reply so the customer can check it."""
     if not isinstance(message, ToolMessage) or message.name != "search_policy":
@@ -324,6 +344,10 @@ async def message_generator(
                        model=settings.DEFAULT_MODEL or "", question=user_input.message,
                        answer=answer if isinstance(answer, str) and answer else "".join(token_text),
                        tools=sorted(tools), latency_ms=int((time.time() - t0) * 1000), error=err, miss=int(miss))
+        if not err and answer:
+            ups = _followups(tools, user_input.message, miss)
+            if ups:
+                yield f"data: {json.dumps({'type': 'suggest', 'items': ups})}\n\n"
         yield f"data: {json.dumps({'type': 'end'})}\n\n"
 
 

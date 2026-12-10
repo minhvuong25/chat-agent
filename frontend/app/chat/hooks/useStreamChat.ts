@@ -107,6 +107,9 @@ export const useStreamChat = ({
                     return { ...m, cards: groups };
                   }));
                 break;
+              case "suggest":
+                setMessages((prev: Message[]) => prev.map((m, i) => (i === prev.length - 1 ? { ...m, suggest: data.items } : m)));
+                break;
               case "sources":
                 setMessages((prev: Message[]) =>
                   prev.map((m, i) => {
