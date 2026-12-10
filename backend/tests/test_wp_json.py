@@ -30,3 +30,11 @@ def test_followups():
     assert _followups({"search_products"}, "Sản phẩm này còn hàng không?", False)[0] == "Phí ship và thời gian giao hàng?"
     assert _followups({"search_policy"}, "x", True) == ["Liên hệ nhân viên hỗ trợ"]
     assert _followups(set(), "x", False) == []
+
+
+def test_starter_questions_from_crawl():
+    from core import tenancy, webcrawl
+    run(webcrawl.starter_questions("sx", "# Bảng giá điện mặt trời\n\nx\n# Bảo hành thiết bị\n"))
+    assert run(tenancy.get_config("sx")).suggestions == ["Cho tôi hỏi về: Bảng giá điện mặt trời", "Cho tôi hỏi về: Bảo hành thiết bị"]
+    run(webcrawl.starter_questions("sx", "# Trang khác hoàn toàn\n"))  # owner/previous chips are kept
+    assert len(run(tenancy.get_config("sx")).suggestions) == 2

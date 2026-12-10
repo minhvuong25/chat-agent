@@ -16,6 +16,7 @@ import httpx
 from sqlalchemy import select
 
 from ai.rag import policy_search as kb
+from core import tenancy
 from core.clarify import scan_prices
 from core.netsafe import fetch
 from db.database import async_session_maker
@@ -224,7 +225,19 @@ async def refresh(shop: str, source_id: str, client: httpx.AsyncClient | None = 
         await s.commit()
         await s.refresh(src)
     await scan_prices(shop)
+    if src.status == "ok":
+        await starter_questions(shop, text)
     return src
+
+
+async def starter_questions(shop: str, text: str) -> None:
+    """First crawl of a shop with no starter chips: turn up to 4 page titles into questions. Never overwrites an owner's edits."""
+    cfg = await tenancy.get_config(shop)
+    if cfg.suggestions:
+        return
+    titles = list(dict.fromkeys(t.strip() for t in re.findall(r"^# (.{8,70})$", text, re.M)))[:4]  # ponytail: titles only, no ranking
+    if titles:
+        await tenancy.save_config(shop, suggestions="\n".join(f"Cho tôi hỏi về: {t}" for t in titles))
 
 
 async def refresh_all(max_age_hours: int) -> None:
