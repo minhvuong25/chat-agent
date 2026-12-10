@@ -1,4 +1,6 @@
 import logging
+import re
+import unicodedata
 from core.config import settings
 from fastapi import APIRouter, BackgroundTasks, Depends, status
 from core import tenancy
@@ -56,6 +58,16 @@ FOLLOWUPS = {  # tool used -> next questions a customer usually asks
 }
 
 
+def _words(s: str) -> set[str]:
+    return set(re.findall(r"\w+", unicodedata.normalize("NFD", s.lower().replace("đ", "d")).encode("ascii", "ignore").decode()))
+
+
+def _dup(q: str, asked: str) -> bool:
+    """Chip repeats the question just asked: more than half of its words (accents ignored) are already in it."""
+    w = _words(q)
+    return len(w & _words(asked)) * 2 > len(w)
+
+
 def _followups(tools, asked: str, miss: bool) -> list[str]:
     """Free follow-up chips from the tools the answer used (no extra LLM call).
     ponytail: rule table; per-answer LLM-written suggestions if these feel too generic."""
@@ -63,7 +75,7 @@ def _followups(tools, asked: str, miss: bool) -> list[str]:
         return ["Liên hệ nhân viên hỗ trợ"]
     out = []
     for t in sorted(tools):
-        out += [q for q in FOLLOWUPS.get(t, []) if q not in out and q != asked]
+        out += [q for q in FOLLOWUPS.get(t, []) if q not in out and not _dup(q, asked)]
     return out[:3]
 
 

@@ -30,6 +30,7 @@ def test_followups():
     assert _followups({"search_products"}, "Sản phẩm này còn hàng không?", False)[0] == "Phí ship và thời gian giao hàng?"
     assert _followups({"search_policy"}, "x", True) == ["Liên hệ nhân viên hỗ trợ"]
     assert _followups(set(), "x", False) == []
+    assert "Chính sách đổi trả và bảo hành?" not in _followups({"search_policy"}, "Chinh sach doi tra the nao?", False)
 
 
 def test_starter_questions_from_crawl():
